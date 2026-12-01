@@ -61,7 +61,10 @@ function pump() {
         emit(job);
     }
 }
+let preferences = null;
 contextBridge.exposeInMainWorld('specRunner', {
+    readPreferences: async () => preferences,
+    savePreferences: async value => { preferences = value; },
     saveLocal: async state=>{project={...project,local:{...state,revision:String(++revision)}};return {state:project.local,changedFiles:[]};},
     liveSpecDetails: async (id, spec) => {
         const row = jobs.find(job => job.id === id)?.progress?.specs.find(row => row.spec === spec);

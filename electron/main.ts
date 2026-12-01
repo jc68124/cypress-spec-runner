@@ -7,7 +7,8 @@ import { resultArtifacts, requireFailedSpecs } from '../shared/results';
 import { mkdir } from 'node:fs/promises';
 import { registerNotificationIdentity } from './notification-identity';
 import { BatchNotifier, type CompletionNotice } from './batch-notifier';
-import { realpathSync } from 'node:fs';
+import { realpathSync, rmSync } from 'node:fs';
+import { createDesktopSession, ProjectPreferences } from './desktop-storage';
 import { isAppDocumentUrl } from './app-url';
 import { commandPreview, findProject, initializeProject, loadProject, saveCategories, saveConfig, validateRun } from './project';
 import { SpecChanges } from './spec-changes';
@@ -18,6 +19,13 @@ import type { MatrixOptions, RunDetails } from '../shared/types';
 
 const appName = 'Cypress Spec Runner';
 app.setName(appName);
+const userData = app.getPath('userData');
+const sessionDirectory = createDesktopSession(app.getPath('temp'), app.getPath('sessionData'));
+app.setPath('userData', sessionDirectory);
+app.setPath('sessionData', sessionDirectory);
+app.once('quit', () => {
+    try { rmSync(sessionDirectory, { recursive: true, force: true }); } catch { /* Windows may still hold files open during shutdown. */ }
+});
 const appUserModelId = 'CypressSpecRunner.Desktop';
 if (process.platform === 'win32') {
     app.setAppUserModelId(appUserModelId);
@@ -44,6 +52,7 @@ function windowsRelaunchArguments(projectRoot: string): string {
 }
 let runs: RunManager;
 let history: RunHistory;
+let preferences: ProjectPreferences;
 let notificationError: string | undefined;
 let notificationGeneration = 0;
 const notifications = new BatchNotifier(showNotice, () => notificationFailed());
@@ -109,6 +118,7 @@ app.whenReady().then(async () => {
     const project = await findProject([projectFromShortcut, process.env.SPEC_RUNNER_PROJECT, process.cwd()]);
     if (!project) throw Error('No Cypress project found. Start the runner from your project folder.');
     root = project.root;
+    preferences = new ProjectPreferences(userData, root);
     const specChanges = new SpecChanges(() => loadProject(root), changed => { if (window && !window.isDestroyed()) window.webContents.send('specs:changed', changed); });
     specChanges.accept(project);
     const stopWatching = specChanges.start();
@@ -120,6 +130,8 @@ app.whenReady().then(async () => {
     handle('notifications:configure', configureNotifications);
     handle('notifications:test', () => { if (!notifications.enabled) throw Error('Enable desktop notifications first.'); showNotice({ batchId: '', title: appName, body: 'You will be notified when a run group finishes.' }); });
     handle('project:get', readProject);
+    handle('preferences:read', () => preferences.read());
+    handle('preferences:write', (value: string) => preferences.write(value));
     handle('local:save', (state: LocalState) => save(() => saveLocal(root, state)));
     handle('browser:choose', async () => { const result = await dialog.showOpenDialog(window, { title: 'Choose browser executable', properties: process.platform === 'darwin' ? ['openFile', 'openDirectory'] : ['openFile'] }); return result.canceled ? null : result.filePaths[0] ?? null; });
     handle('history:list', () => history.list());
@@ -227,6 +239,6 @@ app.on('before-quit', event => {
     void (async () => {
         const result = runs?.active ? await dialog.showMessageBox(window, { title: appName, type: 'question', buttons: ['Keep running', 'Stop and close'], defaultId: 0, cancelId: 0, message: 'Cypress runs are still active or queued.', detail: 'Closing cancels queued runs and stops all running Cypress processes.' }) : { response: 1 };
         if (result.response !== 1) { confirmingClose = false; return; }
-        try { notifications.suspended = true; if (runs?.active) await runs.stopAll(); await history?.flush(); quitting = true; app.quit(); } catch (error) { notifications.suspended = false; dialog.showErrorBox('Could not stop all runs', String(error)); confirmingClose = false; }
+        try { notifications.suspended = true; if (runs?.active) await runs.stopAll(); await history?.flush(); await preferences?.flush(); quitting = true; app.quit(); } catch (error) { notifications.suspended = false; dialog.showErrorBox('Could not stop all runs', String(error)); confirmingClose = false; }
     })();
 });

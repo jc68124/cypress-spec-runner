@@ -17,8 +17,8 @@ type View = 'categories' | 'specs' | 'output' | 'settings' | 'history' | 'preset
 type Preferences = { selected: string[]; profile: string; browser: RunOptions['browser']; headed: boolean; follow: boolean; specSort: SpecSort; profiles: string[]; browsers: RunOptions['browser'][]; notify: boolean; isolateArtifacts: boolean; executionMode: ExecutionMode; splitRuns?: MatrixOptions['splitRuns'] };
 const initialPreferences: Preferences = { selected: [], profile: '', browser: 'chrome', headed: false, follow: true, specSort: 'name-asc', profiles: [], browsers: [], notify: false, isolateArtifacts: true, executionMode: 'repeat' };
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
-function readPreferences(root: string): Preferences {
-    try { return { ...initialPreferences, ...JSON.parse(localStorage.getItem(`spec-runner:${root}`) ?? '{}') }; } catch { return initialPreferences; }
+function readPreferences(root: string, saved: string | null): Preferences {
+    try { return { ...initialPreferences, ...JSON.parse(saved ?? localStorage.getItem(`spec-runner:${root}`) ?? '{}') }; } catch { return initialPreferences; }
 }
 export function App() {
     const [notificationState, setNotificationState] = useState<NotificationStatus>({ enabled: false, supported: false });
@@ -53,11 +53,11 @@ export function App() {
     const active = runs.some(pendingRun);
     const runningCount = runs.filter(run => ['running', 'stopping'].includes(run.status)).length;
     const queuedCount = runs.filter(run => run.status === 'queued').length;
-    function acceptProject(next: Project) {
+    function acceptProject(next: Project, storedPreferences: string | null = null) {
         const first = currentRoot.current !== next.root;
         currentRoot.current = next.root;
         setPreferences(current => {
-            const saved = first ? readPreferences(next.root) : current;
+            const saved = first ? readPreferences(next.root, storedPreferences) : current;
             const profile = next.config.profiles.some(profile => profile.id === saved.profile) ? saved.profile : next.config.defaultProfile;
             const browser = availableBrowsers(next.config).includes(saved.browser) ? saved.browser : availableBrowsers(next.config)[0];
             const profiles = Array.isArray(saved.profiles) ? [...new Set(saved.profiles.filter(id => next.config.profiles.some(profile => profile.id === id)))] : [];
@@ -89,12 +89,14 @@ export function App() {
         const unsubscribeNotifications = window.specRunner.onNotificationStatus(status => { if (alive) { setNotificationState(status); if (status.error) setError(status.error); } });
         const unsubscribeClick = window.specRunner.onNotificationClick(id => { if (alive) { if (id) setSelectedRun(id); setView('output'); } });
         const unsubscribeBatches = window.specRunner.onBatchState(state => { if (alive) acceptBatch(state); });
-        void Promise.all([window.specRunner.project(), window.specRunner.runs(), window.specRunner.batches()]).then(([next, jobs, groups]) => {
-            if (alive) { acceptProject(next); jobs.forEach(acceptRun); groups.forEach(acceptBatch); }
+        void Promise.all([window.specRunner.project(), window.specRunner.runs(), window.specRunner.batches(), window.specRunner.readPreferences().catch(() => null)]).then(([next, jobs, groups, saved]) => {
+            if (alive) { acceptProject(next, saved); jobs.forEach(acceptRun); groups.forEach(acceptBatch); }
         }).catch(error => { if (alive) setError(message(error)); }).finally(() => { if (alive) setLoading(false); });
         return () => { alive = false; unsubscribeSpecs(); unsubscribe(); unsubscribeBatches(); unsubscribeNotifications(); unsubscribeClick(); };
     }, []);
-    useEffect(() => { if (project) { try { localStorage.setItem(`spec-runner:${project.root}`, JSON.stringify(preferences)); } catch { /* Optional local preferences. */ } } }, [preferences, project?.root]);
+    useEffect(() => {
+        if (project) void window.specRunner.savePreferences(JSON.stringify(preferences)).catch(() => {});
+    }, [preferences, project?.root]);
     useEffect(() => {
         if (!project) return;
         let alive = true;

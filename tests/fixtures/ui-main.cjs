@@ -87,7 +87,7 @@ app.whenReady().then(async () => {
         button('Refresh specs').click();
         await wait(()=>!document.querySelector('[aria-label="Spec changes detected"]'));
         await wait(()=>firstSpec().endsWith('Search.cy.ts'));
-        await wait(()=>JSON.parse(localStorage.getItem('spec-runner:/example-project')).specSort==='modified-desc');
+        await wait(async()=>JSON.parse((await window.specRunner.readPreferences()) ?? '{}').specSort==='modified-desc');
         assert(!document.body.textContent.includes('Saved locally.'),'Sorting created a shared-config commit reminder');
         button('Settings').click();
         await wait(()=>document.getElementById('project-name'));
@@ -235,7 +235,7 @@ app.whenReady().then(async () => {
         await wait(()=>tab(4)&&tab(4).textContent.includes('Running'));
         assert(tab(2).textContent.includes('Running') && tab(3).textContent.includes('Queued'),'Running and queued tabs lost their independent states');
         assert(!button('Configure run').disabled,'Cannot prepare a run while another is active');
-        button('Configure run').click();await wait(()=>document.querySelector('[aria-label="Use separate artifact folders per run"]'));const artifactChoice=document.querySelector('[aria-label="Use separate artifact folders per run"]');assert(artifactChoice.checked,'Artifact isolation should default on');artifactChoice.click();button('Apply configuration',document.querySelector('[role=dialog]')).click();await wait(()=>!document.querySelector('[role=dialog]'));await wait(()=>JSON.parse(localStorage.getItem('spec-runner:/example-project')).isolateArtifacts===false);
+        button('Configure run').click();await wait(()=>document.querySelector('[aria-label="Use separate artifact folders per run"]'));const artifactChoice=document.querySelector('[aria-label="Use separate artifact folders per run"]');assert(artifactChoice.checked,'Artifact isolation should default on');artifactChoice.click();button('Apply configuration',document.querySelector('[role=dialog]')).click();await wait(()=>!document.querySelector('[role=dialog]'));await wait(async()=>JSON.parse((await window.specRunner.readPreferences()) ?? '{}').isolateArtifacts===false);
         await configure(['Test environment']);
         await wait(()=>button('Start 1 run')&&!button('Start 1 run').disabled);
         button('Start 1 run').click();
