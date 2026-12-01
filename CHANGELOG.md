@@ -1,5 +1,11 @@
 # @jc68124/cypress-spec-runner
 
+## 0.11.1
+
+### Patch Changes
+
+- 9d71416: Give each runner instance its own Electron cache and persist UI preferences separately for each checkout.
+
 ## 0.11.0
 
 ### Minor Changes
