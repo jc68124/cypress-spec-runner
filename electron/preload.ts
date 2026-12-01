@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { NotificationStatus, RunnerAPI, RunBatch, RunJob } from '../shared/types';
 const api: RunnerAPI = {
+    readPreferences: () => ipcRenderer.invoke('preferences:read'),
+    savePreferences: value => ipcRenderer.invoke('preferences:write', value),
     saveLocal: state => ipcRenderer.invoke('local:save', state),
     chooseBrowser: () => ipcRenderer.invoke('browser:choose'),
     liveSpecDetails: (id, spec) => ipcRenderer.invoke('run:live-spec', id, spec),

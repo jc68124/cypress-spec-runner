@@ -119,6 +119,8 @@ export interface RunJob extends Omit<RunState, 'status'> {
 }
 export interface NotificationStatus { enabled: boolean; supported: boolean; error?: string }
 export interface RunnerAPI {
+    readPreferences(): Promise<string | null>;
+    savePreferences(value: string): Promise<void>;
     project(): Promise<Project>;
     saveLocal(state: LocalState): Promise<{ state: LocalState; changedFiles: string[] }>;
     chooseBrowser(): Promise<string | null>;
