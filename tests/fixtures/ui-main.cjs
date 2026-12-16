@@ -512,7 +512,7 @@ app.whenReady().then(async () => {
             const name=header.children[1].firstElementChild,testName=testRow.firstElementChild;
             assert(getComputedStyle(header).backgroundColor!==getComputedStyle(header.parentElement).backgroundColor,'Spec header blends into its details background');
             assert(Number(getComputedStyle(name).fontWeight)>Number(getComputedStyle(testName).fontWeight),'Spec filename is not emphasized over test names');
-            assert(testName.getBoundingClientRect().left>name.getBoundingClientRect().left,'Individual tests are not indented beneath the spec');
+            assert(testName.getBoundingClientRect().left-name.getBoundingClientRect().left>=12,'Individual tests are not indented beneath the spec');
         };
         assertSpecHierarchy(liveHeader,liveTest);
         assert(getComputedStyle(row(27).querySelector('summary')).backgroundColor!==getComputedStyle(liveHeader).backgroundColor,'Running spec lost its distinct highlight');

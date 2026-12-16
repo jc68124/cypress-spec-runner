@@ -38,7 +38,7 @@ export function SpecResultDetails({ id, spec, historical }: {
         {tests.map((test, index) => {
             const status = test.state === 'passed' ? 'Passed' : test.state === 'failed' ? 'Failed' : test.state === 'pending' ? 'Pending' : test.state === 'skipped' ? 'Skipped' : 'Unknown';
             return <div key={index} className="border-t border-white/10 pt-2 text-xs">
-                <div data-test-result className="flex min-w-0 items-start gap-3 pl-5">
+                <div data-test-result className="flex min-w-0 items-start gap-3 pl-8">
                     <span className="min-w-0 flex-1 break-words text-zinc-300">{test.title}</span>
                     <span className="w-20 shrink-0 whitespace-nowrap text-right tabular-nums text-zinc-400">{test.attempts > 1 ? `${test.attempts} attempts` : ''}</span>
                     <span className="w-14 shrink-0 whitespace-nowrap text-right tabular-nums text-zinc-400">{test.duration ? formatDuration(test.duration) : ''}</span>
