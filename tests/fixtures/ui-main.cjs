@@ -507,6 +507,15 @@ app.whenReady().then(async () => {
         row(26).querySelector('summary').click();await wait(()=>!followControl().checked&&row(26).open);
         await wait(()=>row(26).querySelector('[data-test-status="passed"]'));
         const liveTest=row(26).querySelector('[data-test-result]');
+        const liveHeader=row(26).querySelector('summary');
+        const assertSpecHierarchy=(header,testRow)=>{
+            const name=header.children[1].firstElementChild,testName=testRow.firstElementChild;
+            assert(getComputedStyle(header).backgroundColor!==getComputedStyle(header.parentElement).backgroundColor,'Spec header blends into its details background');
+            assert(Number(getComputedStyle(name).fontWeight)>Number(getComputedStyle(testName).fontWeight),'Spec filename is not emphasized over test names');
+            assert(testName.getBoundingClientRect().left>name.getBoundingClientRect().left,'Individual tests are not indented beneath the spec');
+        };
+        assertSpecHierarchy(liveHeader,liveTest);
+        assert(getComputedStyle(row(27).querySelector('summary')).backgroundColor!==getComputedStyle(liveHeader).backgroundColor,'Running spec lost its distinct highlight');
         assert(liveTest.textContent.includes('Example › passes on retry')&&liveTest.textContent.includes('2 attempts')&&liveTest.textContent.includes('1m 1s')&&liveTest.lastElementChild.textContent==='Passed','Live test row lost its title, retries, duration or status');
         assert(getComputedStyle(liveTest.lastElementChild).color===getComputedStyle(row(26).querySelector('summary').lastElementChild).color,'Live passed test and spec use different status colours');
         assert((await window.specRunner.project()).liveSpecRead.spec===followSpecs[26]&&row(27).textContent.includes('Running'),'The completed spec did not load its tests while the next one ran');
@@ -534,6 +543,7 @@ app.whenReady().then(async () => {
         const testStatuses=[...failedRows[0].querySelectorAll('[data-test-status]')];
         assert(testStatuses.map(status=>status.textContent).join(',')==='Passed,Failed,Pending,Skipped','Individual test outcomes are not clearly labelled');
         const specStatus=failedRows[0].querySelector('summary').lastElementChild;
+        assertSpecHierarchy(failedRows[0].querySelector('summary'),failedRows[0].querySelector('[data-test-result]'));
         assert(getComputedStyle(testStatuses[0]).color!==getComputedStyle(testStatuses[1]).color&&getComputedStyle(testStatuses[1]).color===getComputedStyle(specStatus).color,'Test pass/fail colours do not match the spec statuses');
         assert(testStatuses.every(status=>Math.abs(status.getBoundingClientRect().right-specStatus.getBoundingClientRect().right)<1&&getComputedStyle(status).textAlign==='right'),'Test outcomes are not aligned with the spec status column');
         assert(failedRows[0].querySelector('pre').textContent==='Example test error','Expanding a failed spec lost the test error');
